@@ -1,0 +1,1499 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Paste any suspicious link to inspect redirects, domain age, threat feeds, and a private sandboxed screenshot before clicking. Free, private, non-commercial.">
+    <title>checkyourlink — Safe Link Analyzer</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%2308090c%22%2F%3E%3Cpath%20d%3D%22M32%2012L16%2019v13c0%2010.2%206.8%2018.8%2016%2021%209.2-2.2%2016-10.8%2016-21V19L32%2012z%22%20fill%3D%22%2311131a%22%20stroke%3D%22%23f4f4f5%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M25%2032.5l4.8%204.8%209.7-10.3%22%20fill%3D%22none%22%20stroke%3D%22%2310b981%22%20stroke-width%3D%223.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E">
+    <link rel="shortcut icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%2308090c%22%2F%3E%3Cpath%20d%3D%22M32%2012L16%2019v13c0%2010.2%206.8%2018.8%2016%2021%209.2-2.2%2016-10.8%2016-21V19L32%2012z%22%20fill%3D%22%2311131a%22%20stroke%3D%22%23f4f4f5%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M25%2032.5l4.8%204.8%209.7-10.3%22%20fill%3D%22none%22%20stroke%3D%22%2310b981%22%20stroke-width%3D%223.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            min-height: 100vh;
+            background-color: #08090c;
+            color: #f3f4f6;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* Subtle vignette background */
+        .vignette {
+            background: radial-gradient(circle at 50% 50%, transparent 20%, rgba(8, 9, 12, 0.75) 100%);
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Frosted Glass Card + Cursor Spotlight Glow (matching peter-stewart.com/projects/) */
+        .project-card {
+            position: relative;
+            overflow: hidden;
+            background: rgba(12, 12, 16, 0.58);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            transition: border-color 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+                        background-color 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+                        box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            --mouse-x: 50%;
+            --mouse-y: 50%;
+        }
+
+        .project-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            background: radial-gradient(
+                420px circle at var(--mouse-x) var(--mouse-y),
+                rgba(255, 255, 255, 0.055),
+                transparent 65%
+            );
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .project-card::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            padding: 1px;
+            background: radial-gradient(
+                280px circle at var(--mouse-x) var(--mouse-y),
+                rgba(255, 255, 255, 0.22),
+                transparent 70%
+            );
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .project-card:hover::before,
+        .project-card:hover::after {
+            opacity: 1;
+        }
+
+        /* External arrow hover animation */
+        .ext-arrow {
+            display: inline-block;
+            transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .ext-trigger:hover .ext-arrow {
+            transform: translate(2px, -2px);
+        }
+
+        /* Glass input styling (matching peter-stewart.com/projects/) */
+        .search-input {
+            background: rgba(12, 12, 16, 0.65);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: rgba(255, 255, 255, 0.28);
+            background: rgba(255, 255, 255, 0.04);
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.04);
+        }
+
+        /* Smooth spinning wheel for live analysis */
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .spinner-ring {
+            width: 44px;
+            height: 44px;
+            border-radius: 9999px;
+            border: 2.5px solid rgba(255, 255, 255, 0.08);
+            border-top-color: rgba(244, 244, 245, 0.9);
+            animation: spin 0.85s linear infinite;
+        }
+
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .fade-up {
+            animation: fadeUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Technical details accordion chevron */
+        details > summary {
+            list-style: none;
+        }
+        details > summary::-webkit-details-marker {
+            display: none;
+        }
+        details[open] .chevron-icon {
+            transform: rotate(180deg);
+        }
+        .chevron-icon {
+            transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        /* Verdict semantic accents */
+        .verdict-safe {
+            border-color: rgba(16, 185, 129, 0.28);
+            background: linear-gradient(180deg, rgba(16, 185, 129, 0.08) 0%, rgba(12, 12, 16, 0.62) 100%);
+        }
+        .verdict-suspicious {
+            border-color: rgba(245, 158, 11, 0.32);
+            background: linear-gradient(180deg, rgba(245, 158, 11, 0.09) 0%, rgba(12, 12, 16, 0.62) 100%);
+        }
+        .verdict-high {
+            border-color: rgba(244, 63, 94, 0.34);
+            background: linear-gradient(180deg, rgba(244, 63, 94, 0.1) 0%, rgba(12, 12, 16, 0.62) 100%);
+        }
+
+        /* Subtle scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(113, 113, 122, 0.35);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(113, 113, 122, 0.55);
+        }
+
+        /* Privacy modal backdrop (matching checkyourspam.online) */
+        .modal-backdrop {
+            background: rgba(8, 9, 12, 0.72);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+        .modal-backdrop.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .modal-card {
+            background: rgba(12, 13, 18, 0.92);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+            transform: translateY(8px) scale(0.985);
+            transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .modal-backdrop.open .modal-card {
+            transform: translateY(0) scale(1);
+        }
+
+        /* Highlighted panel for How It Works (matching checkyourspam.online) */
+        .how-it-works-panel {
+            position: relative;
+            overflow: hidden;
+            background: rgba(18, 20, 27, 0.84);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            box-shadow:
+                0 24px 70px -14px rgba(0, 0, 0, 0.85),
+                0 0 0 1px rgba(255, 255, 255, 0.04),
+                inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        }
+        .how-it-works-panel::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(
+                680px circle at 50% 0%,
+                rgba(255, 255, 255, 0.075),
+                transparent 65%
+            );
+            pointer-events: none;
+            z-index: 0;
+        }
+        .how-it-works-panel > * {
+            position: relative;
+            z-index: 1;
+        }
+    </style>
+</head>
+<body class="relative text-zinc-300 flex flex-col min-h-screen selection:bg-zinc-500/30">
+
+    <!-- Signature Floating Dots Canvas -->
+    <canvas id="dotsCanvas" class="fixed inset-0 w-full h-full z-0 pointer-events-none"></canvas>
+    <div class="vignette"></div>
+
+    <!-- Top Navigation Bar (matching peter-stewart.com/projects/) -->
+    <header class="fixed top-0 left-0 right-0 z-20 flex items-center justify-between px-6 sm:px-12 py-6 sm:py-8">
+        <a href="https://peter-stewart.com/" class="text-sm font-mono tracking-tight text-zinc-400 hover:text-white transition-colors focus:outline-none select-none">
+            ps.
+        </a>
+        <a href="https://peter-stewart.com/projects/" class="text-xs font-mono tracking-wide text-zinc-500 hover:text-zinc-200 transition-colors focus:outline-none select-none">
+            &larr; projects
+        </a>
+    </header>
+
+    <!-- Main Content Container (matching checkyourspam.online layout) -->
+    <main class="relative z-10 max-w-[1400px] mx-auto w-full flex-1 pt-28 pb-16 px-6 sm:px-12">
+
+        <!-- Top Hero Bar (checkyourspam.online placement & font sizes) -->
+        <section class="mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+            <div>
+                <div class="flex flex-wrap items-center gap-3 mb-2">
+                    <h1 class="text-3xl sm:text-4xl font-light tracking-tight text-zinc-100">checkyourlink</h1>
+                    <span class="text-[10px] font-mono uppercase tracking-wider text-zinc-400 border border-white/[0.08] rounded px-2 py-0.5 bg-white/[0.02]">beta</span>
+                </div>
+                <p class="font-mono text-[13px] text-zinc-500">
+                    inspect any link safely without clicking it. free, private. forever.
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[10.5px] text-zinc-500 shrink-0 sm:pb-1">
+                <span><strong id="statTotal" class="text-zinc-300 font-normal">&mdash;</strong> analyzed</span>
+                <span class="text-zinc-700">/</span>
+                <span><strong id="statHigh" class="text-zinc-300 font-normal">&mdash;</strong> high risk</span>
+                <span class="text-zinc-700">/</span>
+                <span><strong id="statCaution" class="text-zinc-300 font-normal">&mdash;</strong> caution</span>
+                <span class="text-zinc-700">/</span>
+                <span><strong id="statSafe" class="text-zinc-300 font-normal">&mdash;</strong> low risk</span>
+            </div>
+        </section>
+
+        <!-- Plain-English Centered Intro (matching checkyourspam.online) -->
+        <section class="max-w-3xl mx-auto text-center mb-7 px-2">
+            <p class="text-[14px] sm:text-[15px] font-light text-zinc-300 leading-relaxed">
+                Not sure if a link is safe or a scam? Paste it here instead of opening it &mdash; we test it safely on our server and show you a preview screenshot with a clear <strong class="text-zinc-100 font-medium">Safe</strong>, <strong class="text-zinc-100 font-medium">Suspicious</strong>, or <strong class="text-zinc-100 font-medium">High Risk</strong> verdict in seconds.
+            </p>
+        </section>
+
+        <div class="max-w-4xl mx-auto w-full">
+
+        <!-- Input Card -->
+        <section id="inputCard" class="project-card rounded-2xl p-5 sm:p-6 mb-6">
+            <form id="checkForm" class="relative z-10 space-y-4" novalidate>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <div class="relative flex-1">
+                        <input
+                            type="text"
+                            id="urlInput"
+                            inputmode="url"
+                            autocomplete="off"
+                            autocapitalize="none"
+                            spellcheck="false"
+                            maxlength="2048"
+                            placeholder="https://example.com/suspicious-link"
+                            aria-label="URL to analyze"
+                            class="search-input w-full rounded-xl pl-4 pr-24 py-3.5 text-[14px] font-mono text-zinc-100 placeholder:text-zinc-600"
+                        >
+                        <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                            <button
+                                type="button"
+                                id="pasteBtn"
+                                class="px-2 py-1 rounded-md text-[11px] font-mono text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition-colors"
+                                title="Paste from clipboard"
+                            >paste</button>
+                            <button
+                                type="button"
+                                id="clearBtn"
+                                class="hidden px-2 py-1 rounded-md text-[11px] font-mono text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition-colors"
+                                title="Clear URL"
+                            >clear</button>
+                        </div>
+                    </div>
+
+                    <button
+                        type="submit"
+                        id="submitBtn"
+                        class="px-6 py-3.5 rounded-xl bg-zinc-100 text-zinc-950 hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed font-medium text-sm tracking-tight transition-all shrink-0 cursor-pointer"
+                    >
+                        Check Link
+                    </button>
+                </div>
+
+                <!-- Optional Cloudflare Turnstile container (auto-shown when enabled on backend) -->
+                <div id="turnstileWrapper" class="hidden pt-1 flex items-center">
+                    <div id="turnstileContainer"></div>
+                </div>
+
+                <!-- Error Banner -->
+                <div id="errorBanner" class="hidden rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-[13px] text-rose-200 flex items-start gap-2.5">
+                    <svg class="w-4 h-4 text-rose-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>
+                    <span id="errorText"></span>
+                </div>
+            </form>
+        </section>
+
+        <!-- Loading / Spinning Wheel Section -->
+        <section id="loadingSection" class="hidden project-card rounded-2xl p-8 sm:p-10 mb-6 fade-up">
+            <div class="relative z-10 flex flex-col items-center text-center">
+                <div class="spinner-ring mb-5" role="status" aria-label="Analyzing link"></div>
+                <h2 id="loadingTitle" class="text-base font-medium text-zinc-100 mb-1.5">Analyzing link safely...</h2>
+                <p id="loadingStage" class="text-[13px] font-mono text-zinc-400 mb-6">Queued for analysis...</p>
+
+                <!-- 4-step progress pills -->
+                <div class="flex flex-wrap items-center justify-center gap-2 text-[11px] font-mono mb-4">
+                    <span id="step-unwrapping" class="px-2.5 py-1 rounded-md border border-white/[0.06] text-zinc-500 transition-colors">1. redirects</span>
+                    <span id="step-osint" class="px-2.5 py-1 rounded-md border border-white/[0.06] text-zinc-500 transition-colors">2. threat feeds</span>
+                    <span id="step-rendering" class="px-2.5 py-1 rounded-md border border-white/[0.06] text-zinc-500 transition-colors">3. screenshot</span>
+                    <span id="step-ai" class="px-2.5 py-1 rounded-md border border-white/[0.06] text-zinc-500 transition-colors">4. AI review</span>
+                </div>
+
+                <p id="elapsedTimer" class="text-[11px] font-mono text-zinc-600">0s elapsed &middot; usually takes 5&ndash;25 seconds</p>
+            </div>
+        </section>
+
+        <!-- Verdict & Report Section -->
+        <section id="resultSection" class="hidden space-y-5 fade-up">
+
+            <!-- 1. Primary Verdict Card -->
+            <div id="verdictCard" class="project-card rounded-2xl p-5 sm:p-6">
+                <div class="relative z-10">
+                    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-5">
+                        <div class="space-y-2">
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <span id="verdictBadge" class="inline-flex items-center gap-1.5 text-xs font-mono font-medium px-2.5 py-1 rounded-md border">
+                                    <span id="verdictDot" class="w-1.5 h-1.5 rounded-full"></span>
+                                    <span id="verdictBadgeText">Low Risk</span>
+                                </span>
+                                <span id="categoryTag" class="text-[11px] font-mono text-zinc-400 border border-white/[0.08] rounded px-2 py-0.5 bg-white/[0.02]">legitimate</span>
+                                <span id="cachedTag" class="hidden text-[11px] font-mono text-zinc-500 border border-white/[0.06] rounded px-2 py-0.5">cached</span>
+                            </div>
+                            <h2 id="verdictHeadline" class="text-xl sm:text-2xl font-light text-zinc-100 tracking-tight">Low risk — no major threats detected</h2>
+                        </div>
+
+                        <div class="flex items-center sm:flex-col sm:items-end justify-between gap-2 shrink-0">
+                            <div class="text-right">
+                                <div class="flex items-baseline gap-1 sm:justify-end">
+                                    <span id="scoreNumber" class="text-3xl font-mono font-medium text-zinc-100">0</span>
+                                    <span class="text-xs font-mono text-zinc-500">/100</span>
+                                </div>
+                                <p class="text-[10px] font-mono uppercase tracking-wider text-zinc-500">risk score</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Risk Score Bar -->
+                    <div class="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden mb-5">
+                        <div id="scoreBar" class="h-full rounded-full transition-all duration-700 ease-out" style="width: 0%"></div>
+                    </div>
+
+                    <!-- Plain-English Bottom Line -->
+                    <p id="bottomLine" class="text-[14px] sm:text-[15px] text-zinc-200 font-light leading-relaxed mb-5"></p>
+
+                    <!-- Meta & Quick Actions -->
+                    <div class="pt-4 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-zinc-500">
+                            <span id="metaTime">checked just now</span>
+                            <span id="metaSpeed">0.0s</span>
+                            <span id="metaAi">AI summary</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <a
+                                id="vtLinkBtn"
+                                href="https://www.virustotal.com/"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="hidden ext-trigger inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/[0.1] hover:border-white/[0.22] bg-white/[0.03] hover:bg-white/[0.06] text-xs font-mono text-zinc-300 hover:text-white transition-colors"
+                            >
+                                <span>Check on VirusTotal</span>
+                                <span class="ext-arrow text-zinc-500">&nearr;</span>
+                            </a>
+                            <button
+                                type="button"
+                                id="resetBtn"
+                                class="px-3 py-1.5 rounded-lg border border-white/[0.1] hover:border-white/[0.22] bg-white/[0.03] hover:bg-white/[0.06] text-xs font-mono text-zinc-200 hover:text-white transition-colors cursor-pointer"
+                            >
+                                Check another link
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Safe Sandboxed Screenshot Preview -->
+            <div class="project-card rounded-2xl overflow-hidden">
+                <div class="relative z-10">
+                    <!-- Fake safe browser address bar (defanged, NEVER clickable) -->
+                    <div class="px-4 py-3 border-b border-white/[0.06] bg-white/[0.02] flex items-center gap-3">
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span class="w-2.5 h-2.5 rounded-full bg-zinc-700/80"></span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-zinc-700/80"></span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-zinc-700/80"></span>
+                        </div>
+                        <div class="flex-1 min-w-0 px-3 py-1 rounded-md bg-black/40 border border-white/[0.06] flex items-center justify-between gap-2">
+                            <span id="previewUrlBar" class="text-[11.5px] font-mono text-zinc-400 truncate select-all">hxxps://...</span>
+                            <span id="previewStatusPill" class="hidden text-[10px] font-mono text-zinc-500 shrink-0">200</span>
+                        </div>
+                    </div>
+
+                    <!-- Screenshot warning strip (password form / exfil) -->
+                    <div id="screenshotWarnings" class="hidden px-4 py-2.5 border-b border-white/[0.06] bg-rose-500/10 flex flex-wrap items-center gap-2 text-[11.5px] font-mono text-rose-200"></div>
+
+                    <!-- Screenshot Image Area -->
+                    <div id="screenshotBody" class="relative bg-black/50 min-h-[200px] flex items-center justify-center">
+                        <img
+                            id="screenshotImg"
+                            src=""
+                            alt="Safe sandboxed preview screenshot of the destination website"
+                            class="hidden w-full max-h-[460px] object-cover object-top cursor-zoom-in"
+                        >
+                        <div id="screenshotPlaceholder" class="p-10 text-center space-y-1.5">
+                            <p class="text-sm text-zinc-400">Preview screenshot unavailable</p>
+                            <p id="screenshotErrorText" class="text-[12px] font-mono text-zinc-600"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Non-Technical Explanation Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div class="project-card rounded-2xl p-5">
+                    <div class="relative z-10">
+                        <h3 class="text-xs font-mono uppercase tracking-wider text-zinc-400 mb-3.5">What we found</h3>
+                        <ul id="reasonsList" class="space-y-2.5 text-[13.5px] text-zinc-300 font-light leading-relaxed"></ul>
+                    </div>
+                </div>
+
+                <div class="project-card rounded-2xl p-5">
+                    <div class="relative z-10">
+                        <h3 class="text-xs font-mono uppercase tracking-wider text-zinc-400 mb-3.5">What you should do</h3>
+                        <ul id="actionsList" class="space-y-2.5 text-[13.5px] text-zinc-300 font-light leading-relaxed"></ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. Collapsible Technical Forensics Dropdown -->
+            <details id="techDetails" class="project-card rounded-2xl group">
+                <summary class="relative z-10 px-5 sm:px-6 py-4 flex items-center justify-between gap-4 cursor-pointer select-none">
+                    <div class="flex items-center gap-3">
+                        <span class="text-xs font-mono uppercase tracking-wider text-zinc-300">Technical Details</span>
+                        <span class="text-[11px] font-mono text-zinc-500 hidden sm:inline">(for IT &amp; security)</span>
+                    </div>
+                    <svg class="chevron-icon w-4 h-4 text-zinc-500 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/>
+                    </svg>
+                </summary>
+
+                <div class="relative z-10 px-5 sm:px-6 pb-6 pt-2 border-t border-white/[0.06] space-y-6 text-[13px]">
+
+                    <!-- Redirect Chain -->
+                    <div>
+                        <h4 class="text-[11px] font-mono uppercase tracking-wider text-zinc-500 mb-2.5">Redirect Chain (defanged)</h4>
+                        <ol id="techRedirects" class="space-y-1.5 font-mono text-[12px] text-zinc-300 bg-black/35 border border-white/[0.06] rounded-xl p-3.5 overflow-x-auto"></ol>
+                    </div>
+
+                    <!-- Domain / DNS / TLS -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-black/35 border border-white/[0.06] rounded-xl p-4 space-y-2">
+                            <h4 class="text-[11px] font-mono uppercase tracking-wider text-zinc-500 mb-2">Domain &amp; Infrastructure</h4>
+                            <dl id="techDomain" class="space-y-1.5 text-[12px] font-mono"></dl>
+                        </div>
+
+                        <div class="bg-black/35 border border-white/[0.06] rounded-xl p-4 space-y-2">
+                            <h4 class="text-[11px] font-mono uppercase tracking-wider text-zinc-500 mb-2">Threat Intel &amp; Page Inspection</h4>
+                            <dl id="techOsint" class="space-y-1.5 text-[12px] font-mono"></dl>
+                        </div>
+                    </div>
+
+                    <!-- Risk Score Breakdown -->
+                    <div>
+                        <h4 class="text-[11px] font-mono uppercase tracking-wider text-zinc-500 mb-2.5">Risk Score Breakdown</h4>
+                        <div id="techSignalsWrap" class="bg-black/35 border border-white/[0.06] rounded-xl overflow-hidden">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse text-[12px] font-mono">
+                                    <thead>
+                                        <tr class="border-b border-white/[0.06] text-zinc-500">
+                                            <th class="px-3.5 py-2 font-normal">Severity</th>
+                                            <th class="px-3.5 py-2 font-normal">Points</th>
+                                            <th class="px-3.5 py-2 font-normal">Detail</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="techSignalsBody" class="divide-y divide-white/[0.04] text-zinc-300"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- IOCs & Export -->
+                    <div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                            <h4 class="text-[11px] font-mono uppercase tracking-wider text-zinc-500">Indicators of Compromise (defanged)</h4>
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="copyIocsBtn" class="px-2.5 py-1 rounded-md border border-white/[0.08] hover:border-white/[0.2] bg-white/[0.03] text-[11px] font-mono text-zinc-300 hover:text-white transition-colors cursor-pointer">
+                                    copy IOCs
+                                </button>
+                                <button type="button" id="downloadJsonBtn" class="px-2.5 py-1 rounded-md border border-white/[0.08] hover:border-white/[0.2] bg-white/[0.03] text-[11px] font-mono text-zinc-300 hover:text-white transition-colors cursor-pointer">
+                                    download JSON
+                                </button>
+                            </div>
+                        </div>
+                        <pre id="techIocs" class="font-mono text-[11.5px] text-zinc-400 bg-black/35 border border-white/[0.06] rounded-xl p-3.5 overflow-x-auto whitespace-pre-wrap break-all"></pre>
+                    </div>
+                </div>
+            </details>
+        </section>
+
+        <!-- How It Works Panel (matching checkyourspam.online, visible before first scan) -->
+        <section id="infoStrip" class="how-it-works-panel rounded-xl p-5 sm:p-7">
+            <h2 class="text-xl sm:text-2xl font-medium text-white tracking-tight mb-4">How it works</h2>
+
+            <ol class="grid grid-cols-1 md:grid-cols-3 gap-3.5 pb-5 border-b border-white/[0.06]">
+                <li class="rounded-lg bg-white/[0.035] border border-white/[0.09] p-3.5 sm:p-4">
+                    <div class="flex items-center gap-2.5 mb-2">
+                        <span class="w-6 h-6 rounded-md bg-white/[0.1] border border-white/[0.18] text-white font-mono text-[11px] font-medium flex items-center justify-center shrink-0">01</span>
+                        <span class="text-[14.5px] font-medium text-zinc-100">Redirects &amp; age</span>
+                    </div>
+                    <p class="text-[12.5px] sm:text-[13px] font-light text-zinc-300 leading-relaxed">
+                        Unwraps shorteners and flags newly registered or lookalike brand domains.
+                    </p>
+                </li>
+                <li class="rounded-lg bg-white/[0.035] border border-white/[0.09] p-3.5 sm:p-4">
+                    <div class="flex items-center gap-2.5 mb-2">
+                        <span class="w-6 h-6 rounded-md bg-white/[0.1] border border-white/[0.18] text-white font-mono text-[11px] font-medium flex items-center justify-center shrink-0">02</span>
+                        <span class="text-[14.5px] font-medium text-zinc-100">Threat feeds</span>
+                    </div>
+                    <p class="text-[12.5px] sm:text-[13px] font-light text-zinc-300 leading-relaxed">
+                        Checks Google Safe Browsing, OpenPhish, URLhaus, and IP abuse reports.
+                    </p>
+                </li>
+                <li class="rounded-lg bg-white/[0.035] border border-white/[0.09] p-3.5 sm:p-4">
+                    <div class="flex items-center gap-2.5 mb-2">
+                        <span class="w-6 h-6 rounded-md bg-white/[0.1] border border-white/[0.18] text-white font-mono text-[11px] font-medium flex items-center justify-center shrink-0">03</span>
+                        <span class="text-[14.5px] font-medium text-zinc-100">Sandbox preview</span>
+                    </div>
+                    <p class="text-[12.5px] sm:text-[13px] font-light text-zinc-300 leading-relaxed">
+                        Renders a private screenshot, checks login forms, and runs AI risk review.
+                    </p>
+                </li>
+            </ol>
+
+            <div class="pt-5 text-center">
+                <a href="https://checkyourspam.online/" target="_blank" rel="noopener noreferrer" class="ext-trigger inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-emerald-400/25 hover:border-emerald-400/50 text-[12px] font-mono text-zinc-200 hover:text-white shadow-[0_0_20px_rgba(16,185,129,0.16)] hover:shadow-[0_0_26px_rgba(16,185,129,0.28)] transition-all duration-300">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)] shrink-0"></span>
+                    <span>Got a suspicious email instead? Check it at <strong class="font-medium text-emerald-300">checkyourspam.online</strong></span>
+                    <span class="ext-arrow text-emerald-300/80">&nearr;</span>
+                </a>
+            </div>
+        </section>
+
+        </div>
+    </main>
+
+    <!-- Screenshot Lightbox Modal -->
+    <div id="lightbox" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm p-4 sm:p-8 flex items-center justify-center cursor-zoom-out" role="dialog" aria-modal="true" aria-label="Expanded screenshot preview">
+        <button type="button" id="lightboxClose" class="absolute top-5 right-6 text-xs font-mono text-zinc-300 hover:text-white border border-white/[0.15] rounded-lg px-3 py-1.5 bg-black/60 cursor-pointer">
+            close (esc)
+        </button>
+        <img id="lightboxImg" src="" alt="Full sandboxed screenshot preview" class="max-w-full max-h-[90vh] rounded-lg border border-white/[0.1] shadow-2xl">
+    </div>
+
+    <!-- Exact Footer + Privacy Button (matching checkyourspam.online) -->
+    <footer class="relative z-10 w-full py-6 text-center whitespace-nowrap mt-auto">
+        <div class="inline-flex items-center justify-center gap-3 font-mono text-[10.5px] tracking-[0.04em]" style="color: rgba(148, 163, 184, 0.35);">
+            <span class="pointer-events-none">Designed by 4lch3my&trade; - Copyright 2026</span>
+            <span class="pointer-events-none">&middot;</span>
+            <button id="privacyBtn" type="button" class="underline decoration-zinc-700/60 underline-offset-2 hover:text-zinc-200 transition-colors focus:outline-none">
+                Privacy
+            </button>
+        </div>
+    </footer>
+
+    <!-- Privacy & Fair Use Modal -->
+    <div id="privacyModal" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="modal-card rounded-xl w-full max-w-lg p-6 sm:p-8 text-left" role="dialog" aria-modal="true" aria-labelledby="privacyTitle">
+            <div class="flex items-center justify-between mb-4">
+                <span class="text-[11px] font-mono text-zinc-400">Policy</span>
+                <span class="text-[11px] font-mono text-zinc-400 border border-white/[0.08] rounded px-2 py-0.5">Privacy</span>
+            </div>
+            <h2 id="privacyTitle" class="text-xl font-normal text-zinc-100 tracking-tight mb-4">Privacy &amp; fair use</h2>
+            <div class="flex flex-wrap items-center gap-1.5 mb-5 font-mono text-[11px] text-zinc-300">
+                <span class="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08]">No signup</span>
+                <span id="privacyQuotaBadge" class="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08]">Free (15 checks/day)</span>
+                <span class="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08]">No URLs stored permanently</span>
+                <span class="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08]">Results expire in 10 min</span>
+                <span class="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08]">Zero cookies</span>
+            </div>
+            <div class="space-y-3.5 text-sm sm:text-[15px] font-light text-zinc-300 leading-relaxed mb-6">
+                <p>
+                    <strong class="text-zinc-100 font-medium">Ephemeral results:</strong> Links are opened in an isolated sandbox powered by <span class="font-mono text-zinc-200">checkyourspam.online</span>. Scan reports and screenshots are held only in memory (Redis) and expire automatically after 10 minutes (30 minutes for cached URL results) &mdash; no URLs are stored permanently.
+                </p>
+                <p>
+                    <strong class="text-zinc-100 font-medium">Anonymized logs:</strong> Only a one-way SHA-256 hash of your IP address, timestamp, verdict, and numeric risk score are recorded for rate limiting and aggregate counters. Submitted URLs are never saved in logs.
+                </p>
+                <p>
+                    <strong class="text-zinc-100 font-medium">Third-party checks:</strong> Links are checked against Google Safe Browsing, OpenPhish, URLhaus, AbuseIPDB, and RDAP. Multimodal AI review uses Gemini with <span class="font-mono text-zinc-200">store=False</span>.
+                </p>
+                <p>
+                    <strong class="text-zinc-100 font-medium">No tracking &amp; fair use:</strong> Zero cookies, ads, or analytics scripts. Free non-commercial utility capped at <strong>15 checks per IP/day</strong> and <strong>250 total/day</strong>. Verdicts are advisory only &mdash; do not paste private links containing secret tokens.
+                </p>
+            </div>
+            <div class="flex items-center justify-between pt-4 border-t border-white/[0.08]">
+                <span class="font-mono text-xs text-zinc-500">checkyourspam.online</span>
+                <button id="privacyClose" type="button" class="font-mono text-xs text-zinc-200 bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.12] rounded px-3.5 py-1.5 transition-colors focus:outline-none">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* -----------------------------------------------------------------
+         * Configuration — Powered by CheckYourSpam Infrastructure
+         * ----------------------------------------------------------------- */
+        const API_BASE = 'https://checkyourspam.online';
+        const POLL_INTERVAL_MS = 1200;
+        const POLL_TIMEOUT_MS = 90000;
+        const STAGE_ORDER = ['unwrapping', 'osint', 'rendering', 'ai'];
+
+        /* -----------------------------------------------------------------
+         * State & DOM Elements
+         * ----------------------------------------------------------------- */
+        let turnstileEnabled = false;
+        let turnstileWidgetId = null;
+        let turnstileToken = '';
+        let pollTimer = null;
+        let elapsedTimer = null;
+        let scanStartedAt = 0;
+        let currentReport = null;
+
+        const el = {
+            form: document.getElementById('checkForm'),
+            urlInput: document.getElementById('urlInput'),
+            pasteBtn: document.getElementById('pasteBtn'),
+            clearBtn: document.getElementById('clearBtn'),
+            submitBtn: document.getElementById('submitBtn'),
+            turnstileWrapper: document.getElementById('turnstileWrapper'),
+            turnstileContainer: document.getElementById('turnstileContainer'),
+            errorBanner: document.getElementById('errorBanner'),
+            errorText: document.getElementById('errorText'),
+            privacyQuotaBadge: document.getElementById('privacyQuotaBadge'),
+            loadingSection: document.getElementById('loadingSection'),
+            loadingStage: document.getElementById('loadingStage'),
+            elapsedTimer: document.getElementById('elapsedTimer'),
+            infoStrip: document.getElementById('infoStrip'),
+            resultSection: document.getElementById('resultSection'),
+            verdictCard: document.getElementById('verdictCard'),
+            verdictBadge: document.getElementById('verdictBadge'),
+            verdictDot: document.getElementById('verdictDot'),
+            verdictBadgeText: document.getElementById('verdictBadgeText'),
+            categoryTag: document.getElementById('categoryTag'),
+            cachedTag: document.getElementById('cachedTag'),
+            verdictHeadline: document.getElementById('verdictHeadline'),
+            scoreNumber: document.getElementById('scoreNumber'),
+            scoreBar: document.getElementById('scoreBar'),
+            bottomLine: document.getElementById('bottomLine'),
+            metaTime: document.getElementById('metaTime'),
+            metaSpeed: document.getElementById('metaSpeed'),
+            metaAi: document.getElementById('metaAi'),
+            vtLinkBtn: document.getElementById('vtLinkBtn'),
+            resetBtn: document.getElementById('resetBtn'),
+            previewUrlBar: document.getElementById('previewUrlBar'),
+            previewStatusPill: document.getElementById('previewStatusPill'),
+            screenshotWarnings: document.getElementById('screenshotWarnings'),
+            screenshotImg: document.getElementById('screenshotImg'),
+            screenshotPlaceholder: document.getElementById('screenshotPlaceholder'),
+            screenshotErrorText: document.getElementById('screenshotErrorText'),
+            reasonsList: document.getElementById('reasonsList'),
+            actionsList: document.getElementById('actionsList'),
+            techDetails: document.getElementById('techDetails'),
+            techRedirects: document.getElementById('techRedirects'),
+            techDomain: document.getElementById('techDomain'),
+            techOsint: document.getElementById('techOsint'),
+            techSignalsBody: document.getElementById('techSignalsBody'),
+            techIocs: document.getElementById('techIocs'),
+            copyIocsBtn: document.getElementById('copyIocsBtn'),
+            downloadJsonBtn: document.getElementById('downloadJsonBtn'),
+            lightbox: document.getElementById('lightbox'),
+            lightboxImg: document.getElementById('lightboxImg'),
+            lightboxClose: document.getElementById('lightboxClose'),
+        };
+
+        /* -----------------------------------------------------------------
+         * Safety & Formatting Helpers
+         * ----------------------------------------------------------------- */
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function defangClient(url) {
+            return String(url || '')
+                .replace(/^https:\/\//i, 'hxxps://')
+                .replace(/^http:\/\//i, 'hxxp://')
+                .replace(/\./g, '[.]');
+        }
+
+        function showError(message) {
+            el.errorText.textContent = message;
+            el.errorBanner.classList.remove('hidden');
+        }
+
+        function hideError() {
+            el.errorBanner.classList.add('hidden');
+            el.errorText.textContent = '';
+        }
+
+        function stopPolling() {
+            if (pollTimer) {
+                clearTimeout(pollTimer);
+                pollTimer = null;
+            }
+            if (elapsedTimer) {
+                clearInterval(elapsedTimer);
+                elapsedTimer = null;
+            }
+        }
+
+        function setBusy(busy) {
+            el.submitBtn.disabled = busy;
+            el.urlInput.disabled = busy;
+            el.submitBtn.textContent = busy ? 'Checking...' : 'Check Link';
+        }
+
+        function resetTurnstile() {
+            turnstileToken = '';
+            if (window.turnstile && turnstileWidgetId !== null) {
+                try {
+                    window.turnstile.reset(turnstileWidgetId);
+                } catch (_) {}
+            }
+        }
+
+        function updateStepPills(activeStage) {
+            const activeIdx = STAGE_ORDER.indexOf(activeStage);
+            STAGE_ORDER.forEach((stage, idx) => {
+                const node = document.getElementById(`step-${stage}`);
+                if (!node) return;
+                node.className = 'px-2.5 py-1 rounded-md border transition-colors';
+                if (activeIdx > idx) {
+                    node.classList.add('border-emerald-500/30', 'bg-emerald-500/10', 'text-emerald-300');
+                } else if (activeIdx === idx) {
+                    node.classList.add('border-zinc-400/50', 'bg-white/[0.08]', 'text-zinc-100');
+                } else {
+                    node.classList.add('border-white/[0.06]', 'text-zinc-600');
+                }
+            });
+        }
+
+        /* -----------------------------------------------------------------
+         * Cursor Spotlight Tracking on Cards
+         * ----------------------------------------------------------------- */
+        document.querySelectorAll('.project-card').forEach((card) => {
+            card.addEventListener('mousemove', (e) => {
+                const rect = card.getBoundingClientRect();
+                card.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
+                card.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
+            });
+        });
+
+        /* -----------------------------------------------------------------
+         * Backend Config & Optional Cloudflare Turnstile Bootstrap
+         * ----------------------------------------------------------------- */
+        function loadTurnstileScript(siteKey) {
+            if (!siteKey) return;
+            window.__onTurnstileLoad = () => {
+                if (!window.turnstile) return;
+                el.turnstileWrapper.classList.remove('hidden');
+                turnstileWidgetId = window.turnstile.render(el.turnstileContainer, {
+                    sitekey: siteKey,
+                    theme: 'dark',
+                    callback: (token) => {
+                        turnstileToken = token;
+                        hideError();
+                    },
+                    'expired-callback': () => {
+                        turnstileToken = '';
+                    },
+                    'error-callback': () => {
+                        turnstileToken = '';
+                    },
+                });
+            };
+            const script = document.createElement('script');
+            script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__onTurnstileLoad';
+            script.async = true;
+            script.defer = true;
+            document.head.appendChild(script);
+        }
+
+        async function loadStats() {
+            try {
+                const resp = await fetch(`${API_BASE}/api/link-check/stats`, { method: 'GET' });
+                if (!resp.ok) return;
+                const d = await resp.json();
+                const totalEl = document.getElementById('statTotal');
+                const highEl = document.getElementById('statHigh');
+                const cautionEl = document.getElementById('statCaution');
+                const safeEl = document.getElementById('statSafe');
+                if (totalEl) totalEl.textContent = String(d.total_analyzed ?? 0);
+                if (highEl) highEl.textContent = String(d.high_risk ?? 0);
+                if (cautionEl) cautionEl.textContent = String(d.suspicious ?? 0);
+                if (safeEl) safeEl.textContent = String(d.likely_safe ?? 0);
+            } catch (_) {
+                // Non-fatal; keep em-dash placeholders if stats cannot be loaded
+            }
+        }
+
+        async function loadConfig() {
+            try {
+                const resp = await fetch(`${API_BASE}/api/link-check/config`, { method: 'GET' });
+                if (!resp.ok) return;
+                const cfg = await resp.json();
+                if (cfg.max_per_ip_per_day && el.privacyQuotaBadge) {
+                    el.privacyQuotaBadge.textContent = `Free (up to ${cfg.max_per_ip_per_day} checks/day)`;
+                }
+                if (cfg.turnstile_enabled && cfg.turnstile_site_key) {
+                    turnstileEnabled = true;
+                    loadTurnstileScript(cfg.turnstile_site_key);
+                }
+                if (cfg.enabled === false) {
+                    showError('Link checking is temporarily paused for maintenance. Please try again later.');
+                    el.submitBtn.disabled = true;
+                }
+            } catch (_) {
+                // Non-fatal on initial load; submit handler shows clear network error if offline
+            }
+        }
+
+        /* -----------------------------------------------------------------
+         * Submission & Polling
+         * ----------------------------------------------------------------- */
+        function startLoadingUI(initialLabel) {
+            el.infoStrip.classList.add('hidden');
+            el.resultSection.classList.add('hidden');
+            el.loadingSection.classList.remove('hidden');
+            el.loadingStage.textContent = initialLabel || 'Queued for analysis...';
+            updateStepPills('unwrapping');
+            scanStartedAt = Date.now();
+            el.elapsedTimer.textContent = '0s elapsed · usually takes 5–25 seconds';
+            if (elapsedTimer) clearInterval(elapsedTimer);
+            elapsedTimer = setInterval(() => {
+                const secs = Math.floor((Date.now() - scanStartedAt) / 1000);
+                el.elapsedTimer.textContent = `${secs}s elapsed · usually takes 5–25 seconds`;
+            }, 500);
+        }
+
+        async function pollJob(jobId) {
+            if (Date.now() - scanStartedAt > POLL_TIMEOUT_MS) {
+                stopPolling();
+                setBusy(false);
+                resetTurnstile();
+                el.loadingSection.classList.add('hidden');
+                showError('The scan took longer than expected and timed out. Please try again.');
+                return;
+            }
+
+            try {
+                const resp = await fetch(`${API_BASE}/api/link-check/${encodeURIComponent(jobId)}`);
+                if (resp.status === 404) {
+                    stopPolling();
+                    setBusy(false);
+                    resetTurnstile();
+                    el.loadingSection.classList.add('hidden');
+                    showError('This scan report expired or could not be found. Please run a new check.');
+                    return;
+                }
+                if (!resp.ok) {
+                    throw new Error(`HTTP ${resp.status}`);
+                }
+
+                const data = await resp.json();
+                if (data.status === 'completed' && data.report) {
+                    stopPolling();
+                    setBusy(false);
+                    resetTurnstile();
+                    renderReport(data.report);
+                    return;
+                }
+                if (data.status === 'failed') {
+                    stopPolling();
+                    setBusy(false);
+                    resetTurnstile();
+                    el.loadingSection.classList.add('hidden');
+                    showError(data.error || 'Analysis failed. Please try again.');
+                    return;
+                }
+
+                if (data.stage_label) {
+                    el.loadingStage.textContent = data.stage_label;
+                }
+                if (data.stage) {
+                    updateStepPills(data.stage);
+                }
+                pollTimer = setTimeout(() => pollJob(jobId), POLL_INTERVAL_MS);
+            } catch (_) {
+                pollTimer = setTimeout(() => pollJob(jobId), POLL_INTERVAL_MS * 1.5);
+            }
+        }
+
+        async function handleSubmit(event) {
+            event.preventDefault();
+            hideError();
+
+            const raw = el.urlInput.value.trim();
+            if (!raw) {
+                showError('Please paste a web address to check.');
+                el.urlInput.focus();
+                return;
+            }
+            if (turnstileEnabled && !turnstileToken) {
+                showError('Please complete the bot verification check before scanning.');
+                return;
+            }
+
+            stopPolling();
+            setBusy(true);
+            startLoadingUI('Submitting link to isolated sandbox...');
+
+            try {
+                const resp = await fetch(`${API_BASE}/api/link-check`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        url: raw,
+                        turnstile_token: turnstileToken || '',
+                    }),
+                });
+
+                const data = await resp.json().catch(() => ({}));
+                if (!resp.ok) {
+                    stopPolling();
+                    setBusy(false);
+                    resetTurnstile();
+                    el.loadingSection.classList.add('hidden');
+                    el.infoStrip.classList.remove('hidden');
+                    showError(data.error || `Unable to check this link (HTTP ${resp.status}).`);
+                    return;
+                }
+
+                if (data.status === 'completed' && data.report) {
+                    stopPolling();
+                    setBusy(false);
+                    resetTurnstile();
+                    renderReport(data.report);
+                    return;
+                }
+
+                if (data.job_id) {
+                    el.loadingStage.textContent = 'Queued for analysis...';
+                    pollTimer = setTimeout(() => pollJob(data.job_id), 800);
+                } else {
+                    throw new Error('Missing job ID');
+                }
+            } catch (_) {
+                stopPolling();
+                setBusy(false);
+                resetTurnstile();
+                el.loadingSection.classList.add('hidden');
+                el.infoStrip.classList.remove('hidden');
+                showError('Could not reach the checkyourspam.online analyzer API. Please check your connection and try again.');
+            }
+        }
+
+        /* -----------------------------------------------------------------
+         * Report Rendering (Safe / Zero-XSS / Defanged URLs Only)
+         * ----------------------------------------------------------------- */
+        function addDlRow(dl, label, value, toneClass = 'text-zinc-200') {
+            const row = document.createElement('div');
+            row.className = 'flex items-start justify-between gap-3';
+            const dt = document.createElement('dt');
+            dt.className = 'text-zinc-500 shrink-0';
+            dt.textContent = label;
+            const dd = document.createElement('dd');
+            dd.className = `text-right break-all ${toneClass}`;
+            dd.textContent = value;
+            row.appendChild(dt);
+            row.appendChild(dd);
+            dl.appendChild(row);
+        }
+
+        function severityClass(sev) {
+            switch (String(sev || '').toLowerCase()) {
+                case 'critical': return 'text-rose-300 border-rose-500/30 bg-rose-500/10';
+                case 'high': return 'text-orange-300 border-orange-500/30 bg-orange-500/10';
+                case 'medium': return 'text-amber-300 border-amber-500/30 bg-amber-500/10';
+                case 'low': return 'text-sky-300 border-sky-500/30 bg-sky-500/10';
+                default: return 'text-zinc-400 border-white/[0.08] bg-white/[0.03]';
+            }
+        }
+
+        function renderReport(report) {
+            currentReport = report;
+            el.loadingSection.classList.add('hidden');
+            el.infoStrip.classList.add('hidden');
+            el.resultSection.classList.remove('hidden');
+            el.techDetails.open = false;
+
+            const ua = report.url_analysis || {};
+            const di = ua.domain_intel || {};
+            const osint = report.osint || {};
+            const ai = report.ai || {};
+            const shot = ua.screenshot || {};
+            const score = Math.max(0, Math.min(100, Number(report.risk_score || 0)));
+
+            // Verdict theme
+            el.verdictCard.classList.remove('verdict-safe', 'verdict-suspicious', 'verdict-high');
+            el.verdictBadge.className = 'inline-flex items-center gap-1.5 text-xs font-mono font-medium px-2.5 py-1 rounded-md border';
+            el.verdictDot.className = 'w-1.5 h-1.5 rounded-full';
+
+            if (report.verdict === 'HIGH_RISK') {
+                el.verdictCard.classList.add('verdict-high');
+                el.verdictBadge.classList.add('border-rose-500/35', 'bg-rose-500/15', 'text-rose-200');
+                el.verdictDot.classList.add('bg-rose-400');
+                el.verdictBadgeText.textContent = 'High Risk';
+                el.scoreBar.style.backgroundColor = '#f43f5e';
+            } else if (report.verdict === 'SUSPICIOUS') {
+                el.verdictCard.classList.add('verdict-suspicious');
+                el.verdictBadge.classList.add('border-amber-500/35', 'bg-amber-500/15', 'text-amber-200');
+                el.verdictDot.classList.add('bg-amber-400');
+                el.verdictBadgeText.textContent = 'Caution';
+                el.scoreBar.style.backgroundColor = '#f59e0b';
+            } else {
+                el.verdictCard.classList.add('verdict-safe');
+                el.verdictBadge.classList.add('border-emerald-500/35', 'bg-emerald-500/15', 'text-emerald-200');
+                el.verdictDot.classList.add('bg-emerald-400');
+                el.verdictBadgeText.textContent = 'Low Risk';
+                el.scoreBar.style.backgroundColor = '#10b981';
+            }
+
+            el.categoryTag.textContent = (ai.scam_category || 'unknown').replace(/_/g, ' ');
+            el.cachedTag.classList.toggle('hidden', !report.cached);
+            el.verdictHeadline.textContent = report.verdict_label || 'Analysis complete';
+            el.scoreNumber.textContent = String(score);
+            el.scoreBar.style.width = `${Math.max(4, score)}%`;
+            el.bottomLine.textContent = ai.bottom_line || 'Analysis complete.';
+
+            el.metaTime.textContent = report.analyzed_at || 'just now';
+            const speedSec = ((Number(report.processing_ms || 0)) / 1000).toFixed(1);
+            el.metaSpeed.textContent = `${speedSec}s`;
+            el.metaAi.textContent = ai.used_fallback ? 'deterministic summary' : 'AI visual review';
+
+            // VirusTotal outbound button (strictly allowlisted origin)
+            if (report.virustotal_url && report.virustotal_url.startsWith('https://www.virustotal.com/')) {
+                el.vtLinkBtn.href = report.virustotal_url;
+                el.vtLinkBtn.classList.remove('hidden');
+            } else {
+                el.vtLinkBtn.classList.add('hidden');
+            }
+
+            // Screenshot preview area
+            el.previewUrlBar.textContent = ua.defanged_final || ua.defanged_original || defangClient(ua.final_url || ua.original_url);
+            if (ua.status_code) {
+                el.previewStatusPill.textContent = `HTTP ${ua.status_code}`;
+                el.previewStatusPill.classList.remove('hidden');
+            } else {
+                el.previewStatusPill.classList.add('hidden');
+            }
+
+            const shotBadges = [];
+            if (shot.exfil_endpoint_detected) shotBadges.push('webhook exfiltration endpoint detected');
+            if (shot.cross_domain_form_action) shotBadges.push('cross-domain form submission detected');
+            if (shot.has_password_form) shotBadges.push('password / login form detected');
+            if (shotBadges.length > 0) {
+                el.screenshotWarnings.innerHTML = shotBadges
+                    .map((b) => `<span class="px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/30">${escapeHtml(b)}</span>`)
+                    .join('');
+                el.screenshotWarnings.classList.remove('hidden');
+            } else {
+                el.screenshotWarnings.classList.add('hidden');
+                el.screenshotWarnings.innerHTML = '';
+            }
+
+            if (shot.image_b64) {
+                const mime = shot.mime_type === 'image/png' ? 'image/png' : 'image/jpeg';
+                const dataUri = `data:${mime};base64,${shot.image_b64}`;
+                el.screenshotImg.src = dataUri;
+                el.screenshotImg.classList.remove('hidden');
+                el.screenshotPlaceholder.classList.add('hidden');
+            } else {
+                el.screenshotImg.src = '';
+                el.screenshotImg.classList.add('hidden');
+                el.screenshotPlaceholder.classList.remove('hidden');
+                el.screenshotErrorText.textContent = shot.error || ua.error || 'The destination blocked headless rendering or timed out.';
+            }
+
+            // Non-technical reasons & visual findings
+            const reasons = [
+                ...(Array.isArray(ai.plain_english_reasons) ? ai.plain_english_reasons : []),
+                ...(Array.isArray(ai.visual_findings) ? ai.visual_findings : []),
+            ];
+            if (reasons.length === 0) {
+                reasons.push('No major phishing, malware, or spoofing indicators were detected.');
+            }
+            el.reasonsList.innerHTML = reasons
+                .map((r) => `<li class="flex items-start gap-2.5"><span class="text-zinc-600 mt-1.5 w-1 h-1 rounded-full bg-zinc-500 shrink-0"></span><span>${escapeHtml(r)}</span></li>`)
+                .join('');
+
+            // Recommended actions
+            const actions = Array.isArray(ai.recommended_actions) && ai.recommended_actions.length > 0
+                ? ai.recommended_actions
+                : ['Verify the website address manually before entering any personal information.'];
+            el.actionsList.innerHTML = actions
+                .map((a) => `<li class="flex items-start gap-2.5"><svg class="w-3.5 h-3.5 text-zinc-500 shrink-0 mt-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg><span>${escapeHtml(a)}</span></li>`)
+                .join('');
+
+            // Technical Details: Redirect Chain
+            const chain = Array.isArray(ua.defanged_chain) && ua.defanged_chain.length > 0
+                ? ua.defanged_chain
+                : [ua.defanged_original || '—'];
+            el.techRedirects.innerHTML = chain
+                .map((hop, idx) => `<li class="flex items-start gap-2.5"><span class="text-zinc-600 shrink-0">${idx + 1}.</span><span class="break-all">${escapeHtml(hop)}</span></li>`)
+                .join('');
+
+            // Technical Details: Domain & Infrastructure
+            el.techDomain.innerHTML = '';
+            addDlRow(el.techDomain, 'Host', di.domain ? di.domain.replace(/\./g, '[.]') : '—');
+            addDlRow(el.techDomain, 'Registered', di.registered_domain ? di.registered_domain.replace(/\./g, '[.]') : '—');
+            addDlRow(
+                el.techDomain,
+                'Domain Age',
+                di.age_days !== null && di.age_days !== undefined
+                    ? `${di.age_days} days (${di.created_at || 'unknown'})`
+                    : 'unknown',
+                di.age_days !== null && di.age_days < 30 ? 'text-rose-300' : 'text-zinc-200'
+            );
+            addDlRow(el.techDomain, 'Registrar', di.registrar || '—');
+            addDlRow(el.techDomain, 'Punycode / IDN', di.is_punycode ? 'yes' : 'no', di.is_punycode ? 'text-amber-300' : 'text-zinc-400');
+            addDlRow(el.techDomain, 'Lookalike Brand', di.lookalike_brand || 'none', di.lookalike_brand ? 'text-rose-300' : 'text-zinc-400');
+            addDlRow(el.techDomain, 'DNS Records', `MX:${di.has_mx ? 'yes' : 'no'} · SPF:${di.has_spf ? 'yes' : 'no'} · DMARC:${di.has_dmarc ? 'yes' : 'no'}`);
+            addDlRow(el.techDomain, 'TLS Issuer', di.tls_error ? `ERROR (${di.tls_error})` : (di.tls_issuer || '—'), di.tls_error ? 'text-amber-300' : 'text-zinc-200');
+            addDlRow(el.techDomain, 'Resolved IPs', (di.resolved_ips || []).join(', ') || '—');
+
+            // Technical Details: Threat Intel & Page Inspection
+            el.techOsint.innerHTML = '';
+            const gsbHits = ua.safe_browsing_threats || [];
+            addDlRow(el.techOsint, 'Safe Browsing', gsbHits.length ? gsbHits.join(', ') : 'clean', gsbHits.length ? 'text-rose-300' : 'text-emerald-300');
+            addDlRow(el.techOsint, 'OpenPhish', ua.openphish_match ? 'MATCH' : 'clean', ua.openphish_match ? 'text-rose-300' : 'text-emerald-300');
+            addDlRow(el.techOsint, 'URLhaus', ua.urlhaus_match ? 'MATCH' : 'clean', ua.urlhaus_match ? 'text-rose-300' : 'text-emerald-300');
+
+            const abuseEntries = Object.entries(osint.abuseipdb_scores || {});
+            if (abuseEntries.length > 0) {
+                abuseEntries.forEach(([ip, info]) => {
+                    const pct = Number(info.abuse_confidence_score || 0);
+                    addDlRow(
+                        el.techOsint,
+                        `AbuseIPDB (${ip})`,
+                        `${pct}% (${info.total_reports || 0} reports${info.country_code ? ', ' + info.country_code : ''})`,
+                        pct >= 50 ? 'text-amber-300' : 'text-zinc-300'
+                    );
+                });
+            } else {
+                addDlRow(el.techOsint, 'AbuseIPDB', 'no data', 'text-zinc-500');
+            }
+
+            addDlRow(el.techOsint, 'Page Title', shot.page_title || '—');
+            addDlRow(el.techOsint, 'Password Form', shot.has_password_form ? 'yes' : 'no', shot.has_password_form ? 'text-amber-300' : 'text-zinc-400');
+            addDlRow(
+                el.techOsint,
+                'Cross-Domain Form',
+                shot.cross_domain_form_action
+                    ? `yes (${(shot.form_action_domains || []).map((d) => d.replace(/\./g, '[.]')).join(', ') || 'external'})`
+                    : 'no',
+                shot.cross_domain_form_action ? 'text-rose-300' : 'text-zinc-400'
+            );
+            addDlRow(el.techOsint, 'Exfil Endpoint', shot.exfil_endpoint_detected ? 'YES' : 'no', shot.exfil_endpoint_detected ? 'text-rose-300' : 'text-zinc-400');
+
+            // Technical Details: Risk Signals Table
+            const signals = Array.isArray(report.signals) ? report.signals : [];
+            if (signals.length === 0) {
+                el.techSignalsBody.innerHTML = '<tr><td colspan="3" class="px-3.5 py-3 text-zinc-500">No risk signals triggered (0 points).</td></tr>';
+            } else {
+                el.techSignalsBody.innerHTML = signals
+                    .map((s) => `
+                        <tr>
+                            <td class="px-3.5 py-2.5 whitespace-nowrap">
+                                <span class="px-2 py-0.5 rounded border text-[10.5px] uppercase ${severityClass(s.severity)}">${escapeHtml(s.severity)}</span>
+                            </td>
+                            <td class="px-3.5 py-2.5 whitespace-nowrap text-zinc-300">+${escapeHtml(s.score_delta)}</td>
+                            <td class="px-3.5 py-2.5 break-all text-zinc-400">${escapeHtml(s.technical_detail)}</td>
+                        </tr>
+                    `)
+                    .join('');
+            }
+
+            // Technical Details: IOCs
+            const iocs = report.iocs || {};
+            const iocLines = [];
+            if ((iocs.defanged_domains || []).length) {
+                iocLines.push('Domains:', ...iocs.defanged_domains.map((d) => `  ${d}`));
+            }
+            if ((iocs.defanged_urls || []).length) {
+                iocLines.push('', 'URLs:', ...iocs.defanged_urls.map((u) => `  ${u}`));
+            }
+            if ((iocs.ips || []).length) {
+                iocLines.push('', 'IPs:', ...iocs.ips.map((ip) => `  ${ip}`));
+            }
+            el.techIocs.textContent = iocLines.join('\n').trim() || 'No IOCs extracted.';
+
+            el.resultSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            if (!report.cached) {
+                loadStats();
+            }
+        }
+
+        /* -----------------------------------------------------------------
+         * Event Handlers
+         * ----------------------------------------------------------------- */
+        el.form.addEventListener('submit', handleSubmit);
+
+        el.urlInput.addEventListener('input', () => {
+            el.clearBtn.classList.toggle('hidden', !el.urlInput.value);
+            if (!el.errorBanner.classList.contains('hidden')) hideError();
+        });
+
+        el.clearBtn.addEventListener('click', () => {
+            el.urlInput.value = '';
+            el.clearBtn.classList.add('hidden');
+            hideError();
+            el.urlInput.focus();
+        });
+
+        el.pasteBtn.addEventListener('click', async () => {
+            try {
+                const text = await navigator.clipboard.readText();
+                if (text) {
+                    el.urlInput.value = text.trim();
+                    el.clearBtn.classList.remove('hidden');
+                    hideError();
+                    el.urlInput.focus();
+                }
+            } catch (_) {
+                el.urlInput.focus();
+                showError('Clipboard access was blocked by your browser — paste manually with Ctrl+V / Cmd+V.');
+            }
+        });
+
+        el.resetBtn.addEventListener('click', () => {
+            stopPolling();
+            currentReport = null;
+            el.resultSection.classList.add('hidden');
+            el.loadingSection.classList.add('hidden');
+            el.infoStrip.classList.remove('hidden');
+            el.urlInput.value = '';
+            el.clearBtn.classList.add('hidden');
+            hideError();
+            el.urlInput.focus();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        el.copyIocsBtn.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(el.techIocs.textContent || '');
+                const old = el.copyIocsBtn.textContent;
+                el.copyIocsBtn.textContent = 'copied';
+                setTimeout(() => { el.copyIocsBtn.textContent = old; }, 1600);
+            } catch (_) {}
+        });
+
+        el.downloadJsonBtn.addEventListener('click', () => {
+            if (!currentReport) return;
+            const clone = JSON.parse(JSON.stringify(currentReport));
+            if (clone.url_analysis && clone.url_analysis.screenshot) {
+                clone.url_analysis.screenshot.image_b64 = clone.url_analysis.screenshot.image_b64 ? '[omitted]' : null;
+            }
+            const blob = new Blob([JSON.stringify(clone, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `checkyourlink-report-${(clone.job_id || 'export').slice(0, 8)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        });
+
+        el.screenshotImg.addEventListener('click', () => {
+            if (!el.screenshotImg.src) return;
+            el.lightboxImg.src = el.screenshotImg.src;
+            el.lightbox.classList.remove('hidden');
+        });
+
+        function closeLightbox() {
+            el.lightbox.classList.add('hidden');
+            el.lightboxImg.src = '';
+        }
+
+        el.lightbox.addEventListener('click', closeLightbox);
+        el.lightboxClose.addEventListener('click', (e) => {
+            e.stopPropagation();
+            closeLightbox();
+        });
+        const privacyModal = document.getElementById('privacyModal');
+        const privacyBtn = document.getElementById('privacyBtn');
+        const privacyClose = document.getElementById('privacyClose');
+        function setPrivacyOpen(open) {
+            if (privacyModal) privacyModal.classList.toggle('open', open);
+        }
+        if (privacyBtn) privacyBtn.addEventListener('click', () => setPrivacyOpen(true));
+        if (privacyClose) privacyClose.addEventListener('click', () => setPrivacyOpen(false));
+        if (privacyModal) {
+            privacyModal.addEventListener('click', (e) => {
+                if (e.target === privacyModal) setPrivacyOpen(false);
+            });
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (!el.lightbox.classList.contains('hidden')) closeLightbox();
+                setPrivacyOpen(false);
+            }
+        });
+
+        /* -----------------------------------------------------------------
+         * Signature Floating Dots Background (matching peter-stewart.com/projects/)
+         * ----------------------------------------------------------------- */
+        const canvas = document.getElementById('dotsCanvas');
+        const ctx = canvas.getContext('2d');
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let dots = [];
+        const mouse = { x: null, y: null, radius: 150 };
+
+        class Dot {
+            constructor() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.vx = (Math.random() - 0.5) * 0.35;
+                this.vy = (Math.random() - 0.5) * 0.35;
+                this.radius = Math.random() * 1.5 + 0.7;
+                this.alpha = Math.random() * 0.35 + 0.2;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                if (this.x < 0) this.x = width;
+                if (this.x > width) this.x = 0;
+                if (this.y < 0) this.y = height;
+                if (this.y > height) this.y = 0;
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(228, 233, 242, ${this.alpha})`;
+                ctx.fill();
+            }
+        }
+
+        function initDots() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const count = Math.min(90, Math.max(45, Math.floor((width * height) / 18000)));
+            dots = [];
+            for (let i = 0; i < count; i++) {
+                dots.push(new Dot());
+            }
+        }
+
+        function drawConnections() {
+            const maxDistSq = 135 * 135;
+            for (let i = 0; i < dots.length; i++) {
+                for (let j = i + 1; j < dots.length; j++) {
+                    const dx = dots[i].x - dots[j].x;
+                    const dy = dots[i].y - dots[j].y;
+                    const distSq = dx * dx + dy * dy;
+
+                    if (distSq < maxDistSq) {
+                        ctx.beginPath();
+                        ctx.moveTo(dots[i].x, dots[i].y);
+                        ctx.lineTo(dots[j].x, dots[j].y);
+                        ctx.strokeStyle = `rgba(210, 218, 230, ${(1 - distSq / maxDistSq) * 0.11})`;
+                        ctx.lineWidth = 0.6;
+                        ctx.stroke();
+                    }
+                }
+
+                if (mouse.x !== null && mouse.y !== null) {
+                    const mdx = dots[i].x - mouse.x;
+                    const mdy = dots[i].y - mouse.y;
+                    const mDistSq = mdx * mdx + mdy * mdy;
+                    const mMaxSq = mouse.radius * mouse.radius;
+
+                    if (mDistSq < mMaxSq) {
+                        ctx.beginPath();
+                        ctx.moveTo(dots[i].x, dots[i].y);
+                        ctx.lineTo(mouse.x, mouse.y);
+                        ctx.strokeStyle = `rgba(228, 233, 242, ${(1 - mDistSq / mMaxSq) * 0.22})`;
+                        ctx.lineWidth = 0.7;
+                        ctx.stroke();
+                    }
+                }
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+            for (let i = 0; i < dots.length; i++) {
+                dots[i].update();
+                dots[i].draw();
+            }
+            drawConnections();
+            requestAnimationFrame(animate);
+        }
+
+        window.addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
+        window.addEventListener('mouseout', () => { mouse.x = null; mouse.y = null; });
+        window.addEventListener('resize', initDots);
+
+        // Initialization
+        window.addEventListener('DOMContentLoaded', () => {
+            initDots();
+            animate();
+            loadConfig();
+            loadStats();
+        });
+    </script>
+</body>
+</html>
