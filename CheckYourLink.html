@@ -575,6 +575,25 @@
                     </div>
                 </div>
             </details>
+
+            <!-- 5. Manual Isolated Browser Session (Kasm Workspaces) -->
+            <div id="kasmSection" class="hidden project-card rounded-2xl p-5">
+                <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="space-y-1">
+                        <p class="text-[13.5px] text-zinc-200 font-medium">Manual browser sandbox</p>
+                        <p class="text-[12px] font-mono text-zinc-400">Opens this link in an isolated 10-minute Firefox session that auto-destroys when time is up.</p>
+                    </div>
+                    <button
+                        type="button"
+                        id="kasmBrowseBtn"
+                        class="ext-trigger shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-emerald-400/30 hover:border-emerald-400/55 text-[13px] font-medium text-zinc-100 hover:text-white shadow-[0_0_20px_rgba(16,185,129,0.14)] hover:shadow-[0_0_26px_rgba(16,185,129,0.26)] disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
+                    >
+                        <span id="kasmBrowseBtnLabel">Want to browse the link manually instead?</span>
+                        <span class="ext-arrow text-emerald-300/90">&nearr;</span>
+                    </button>
+                </div>
+                <p id="kasmError" class="hidden relative z-10 mt-3 text-[12px] font-mono text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3.5 py-2"></p>
+            </div>
         </section>
 
         <!-- How It Works Panel (matching checkyourspam.online, visible before first scan) -->
@@ -695,6 +714,8 @@
         let turnstileEnabled = false;
         let turnstileWidgetId = null;
         let turnstileToken = '';
+        let kasmEnabled = false;
+        let kasmMaxSlots = 2;
         let pollTimer = null;
         let elapsedTimer = null;
         let scanStartedAt = 0;
@@ -747,6 +768,10 @@
             techIocs: document.getElementById('techIocs'),
             copyIocsBtn: document.getElementById('copyIocsBtn'),
             downloadJsonBtn: document.getElementById('downloadJsonBtn'),
+            kasmSection: document.getElementById('kasmSection'),
+            kasmBrowseBtn: document.getElementById('kasmBrowseBtn'),
+            kasmBrowseBtnLabel: document.getElementById('kasmBrowseBtnLabel'),
+            kasmError: document.getElementById('kasmError'),
             lightbox: document.getElementById('lightbox'),
             lightboxImg: document.getElementById('lightboxImg'),
             lightboxClose: document.getElementById('lightboxClose'),
@@ -889,6 +914,10 @@
                 const cfg = await resp.json();
                 if (cfg.max_per_ip_per_day && el.privacyQuotaBadge) {
                     el.privacyQuotaBadge.textContent = `Free (up to ${cfg.max_per_ip_per_day} checks/day)`;
+                }
+                if (cfg.kasm_enabled === true) {
+                    kasmEnabled = true;
+                    kasmMaxSlots = Number(cfg.kasm_max_slots || 2);
                 }
                 if (cfg.turnstile_enabled && cfg.turnstile_site_key) {
                     turnstileEnabled = true;
@@ -1273,6 +1302,21 @@
             }
             el.techIocs.textContent = iocLines.join('\n').trim() || 'No IOCs extracted.';
 
+            const ssrfBlocked = Boolean(ua.error && String(ua.error).includes('ssrf_blocked'));
+            if (el.kasmSection) {
+                el.kasmSection.classList.toggle('hidden', !(kasmEnabled && report.job_id && !ssrfBlocked));
+            }
+            if (el.kasmError) {
+                el.kasmError.classList.add('hidden');
+                el.kasmError.textContent = '';
+            }
+            if (el.kasmBrowseBtn) {
+                el.kasmBrowseBtn.disabled = false;
+            }
+            if (el.kasmBrowseBtnLabel) {
+                el.kasmBrowseBtnLabel.textContent = 'Want to browse the link manually instead?';
+            }
+
             el.resultSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
             if (!report.cached) {
                 loadStats();
@@ -1283,6 +1327,65 @@
          * Event Handlers
          * ----------------------------------------------------------------- */
         el.form.addEventListener('submit', handleSubmit);
+
+        if (el.kasmBrowseBtn) {
+            el.kasmBrowseBtn.addEventListener('click', async () => {
+                if (!currentReport || !currentReport.job_id) return;
+                el.kasmError.classList.add('hidden');
+                el.kasmError.textContent = '';
+
+                // Open the tab synchronously inside the click gesture so popup blockers allow it
+                let popup = null;
+                try {
+                    popup = window.open('about:blank', '_blank');
+                    if (popup) {
+                        popup.opener = null;
+                        try {
+                            popup.document.write(
+                                '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Starting Isolated Browser...</title>' +
+                                '<style>body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#08090c;color:#e4e4e7;font-family:Inter,system-ui,sans-serif}' +
+                                '.s{width:36px;height:36px;border-radius:50%;border:2.5px solid rgba(255,255,255,.1);border-top-color:#34d399;animation:r .85s linear infinite;margin-bottom:16px}@keyframes r{to{transform:rotate(360deg)}}' +
+                                'p{margin:4px 0;font-size:14px;color:#a1a1aa;font-family:ui-monospace,monospace}</style></head>' +
+                                '<body><div class="s"></div><div>Starting your isolated 10-minute Firefox session...</div><p>please wait a few seconds</p></body></html>'
+                            );
+                            popup.document.close();
+                        } catch (_) {}
+                    }
+                } catch (_) {}
+
+                el.kasmBrowseBtn.disabled = true;
+                el.kasmBrowseBtnLabel.textContent = 'Starting isolated browser...';
+
+                try {
+                    const resp = await fetch(`${API_BASE}/api/link-check/${encodeURIComponent(currentReport.job_id)}/browse`, {
+                        method: 'POST',
+                    });
+                    const data = await resp.json().catch(() => ({}));
+                    if (!resp.ok || !data.url || !String(data.url).startsWith('https://')) {
+                        if (popup) {
+                            try { popup.close(); } catch (_) {}
+                        }
+                        el.kasmError.textContent = data.error || `Could not launch isolated browser (HTTP ${resp.status}).`;
+                        el.kasmError.classList.remove('hidden');
+                        return;
+                    }
+                    if (popup && !popup.closed) {
+                        popup.location.replace(data.url);
+                    } else {
+                        window.open(data.url, '_blank', 'noopener,noreferrer');
+                    }
+                } catch (_) {
+                    if (popup) {
+                        try { popup.close(); } catch (_) {}
+                    }
+                    el.kasmError.textContent = 'Could not reach the analyzer API to launch the isolated browser.';
+                    el.kasmError.classList.remove('hidden');
+                } finally {
+                    el.kasmBrowseBtn.disabled = false;
+                    el.kasmBrowseBtnLabel.textContent = 'Want to browse the link manually instead?';
+                }
+            });
+        }
 
         el.urlInput.addEventListener('input', () => {
             el.clearBtn.classList.toggle('hidden', !el.urlInput.value);

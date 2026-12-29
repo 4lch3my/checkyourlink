@@ -48,6 +48,7 @@ Frontend polls GET /api/link-check/{job_id} every 1.2s
 | `GET /api/link-check/stats` | Returns anonymized completed link-check counts (`total_analyzed`, `high_risk`, `suspicious`, `likely_safe`). |
 | `POST /api/link-check` | Accepts `{ url, turnstile_token }`, checks SSRF rules, Turnstile, and daily quota, and returns either a cached report (`200`) or a queued `job_id` (`202`). |
 | `GET /api/link-check/{job_id}` | Returns live progress stages (`unwrapping`, `osint`, `rendering`, `ai`) and the finished report + screenshot (stored ephemerally in Redis for 10 minutes). |
+| `POST /api/link-check/{job_id}/browse` | Optional: allocates a free isolated 10-minute Firefox session in Kasm Workspaces pre-opened to the scanned URL (capped by dedicated slot accounts). |
 
 ---
 
