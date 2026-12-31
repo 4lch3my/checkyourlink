@@ -1,4 +1,4 @@
-# CheckYourLink
+# checkyourLINK
 
 A **free, private, non-commercial** link analyzer that lets you inspect suspicious URLs safely before clicking them.
 
@@ -94,4 +94,4 @@ Scores run from **0 to 100**:
 
 ## Related Project
 
-CheckYourLink runs on the same non-commercial analysis infrastructure as **CheckYourSpam** (`https://checkyourspam.online`) — a free email scam & phishing analyzer where you can forward suspicious emails and receive a full safety report with safe link screenshots.
+checkyourLINK runs on the same non-commercial analysis infrastructure as **checkyourSPAM** (`https://checkyourspam.online`) — a free email scam & phishing analyzer where you can forward suspicious emails and receive a full safety report with safe link screenshots.
